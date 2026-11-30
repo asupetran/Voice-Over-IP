@@ -96,7 +96,24 @@ Available commands:
 {"type": "client_request", "command": "quit"}\n
 ```
 
-### 6. Error (Server -> Client)
+### 6. Server Call Management (Server -> Client)
+Sent by the server to a client when it needs input from a client to handle calls.
+
+```
+// Notifies the client they are receiving a call
+{"type": "call_mgmt", "handle": "call", "caller_id": <id>}\n
+
+// Notifies the client their call was accepted
+{"type": "call_mgmt", "handle": "accept_call"}
+
+// Notifies the client their call was rejected
+{"type": "call_mgmt", "handle": "reject_call"}
+
+// Notifies the client their call has ended
+{"type": "call_mgmt", "handle": "end_call"}
+```
+
+### 7. Error (Server -> Client)
 Sent by the server whenever a message received from the client results in an error.
 Errors include:
     - duplicate names
