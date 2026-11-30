@@ -91,6 +91,9 @@ Available commands:
 
 // Ends a call between two clients
 {"type": "client_request", "command": "end"}\n
+
+// Disconnects the client from the server and ends the program safely.
+{"type": "client_request", "command": "quit"}\n
 ```
 
 ### 6. Error (Server -> Client)
