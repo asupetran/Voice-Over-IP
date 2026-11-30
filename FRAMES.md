@@ -74,10 +74,23 @@ An empty list is valid:
 
 ### 5. Client Request (Client → Server)
 Sent by the client when a command needs data from the server.
-In M2 the only command is `refresh`, which requests a new `client_list`.
+Available commands:
 
 ```
+// Asks the server for a fresh list of clients
 {"type": "client_request", "command": "refresh"}\n
+
+// Places a call to another client
+{"type": "client_request", "command": "call", "caller_id": <id>, "call_id": <id>}\n
+
+// Accepts a call from another client
+{"type": "client_request", "command": "accept"}\n
+
+// Rejects a call from another client
+{"type": "client_request", "command": "reject"}\n
+
+// Ends a call between two clients
+{"type": "client_request", "command": "end"}\n
 ```
 
 ### 6. Error (Server -> Client)
