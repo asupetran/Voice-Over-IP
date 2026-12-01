@@ -14,7 +14,8 @@ The server listens on port 5789 for new connections.
 | `type`     | string   | Message type, see below |
 | `status`   | string   | Result of the connection, e.g. `"successful"`. |
 | `username` | string   | Username chosen by the client when registering. |
-| `client_id`| integer  | The client's assigned port, ranging from 49152–65535. |
+| `client_id`| integer  | The client's assigned port, ranging from 49152–65534. |
+| `server_id`| integer  | The server's UDP relay port, set at 65535. |
 | `clients`  | object[] | An array of registered clients, each `{"username": string, "id": integer}`. Excludes the requestor/recipient. |
 | `command`  | string   | Client command that requires server data/action. |
 | `exception`| string   | The error message associated with any exceptions handled/thrown. |
@@ -53,7 +54,7 @@ Sent once by the client after receiving `connect`. Registers a username with the
 Sent in response to `register`, after the server has assigned the client a port. `client_id` is the assigned port.
 
 ```
-{"type": "welcome", "client_id": <client_id>}\n
+{"type": "welcome", "client_id": <client_id>, "server_id": <server_id>}\n
 ```
 
 ### 4. Client List (Server → Client)
@@ -104,13 +105,13 @@ Sent by the server to a client when it needs input from a client to handle calls
 {"type": "call_mgmt", "handle": "call", "caller_id": <id>}\n
 
 // Notifies the client their call was accepted
-{"type": "call_mgmt", "handle": "accept_call"}
+{"type": "call_mgmt", "handle": "accept_call"}\n
 
 // Notifies the client their call was rejected
-{"type": "call_mgmt", "handle": "reject_call"}
+{"type": "call_mgmt", "handle": "reject_call"}\n
 
 // Notifies the client their call has ended
-{"type": "call_mgmt", "handle": "end_call"}
+{"type": "call_mgmt", "handle": "end_call"}\n
 ```
 
 ### 7. Error (Server -> Client)
