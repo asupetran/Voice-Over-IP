@@ -127,6 +127,44 @@ Errors include:
 ```
 This is for debugging purposes.
 
+## Media frames (UDP)
+Audio travels over UDP, separately from the TCP signaling above.
+
+- Each client binds a UDP socket to its `client_id` port.
+- Clients send media only to the server's relay at `(server host, server_id)`, never directly to each other.
+- The relay forwards each datagram **unchanged** to the sender's call partner. It does not read or rewrite the header.
+- The relay only forwards while the sender is `IN_CALL`. Datagrams from a client that is not in a call are dropped.
+- A receiver ignores any datagram that did not come from the relay address or is shorter than the header.
+
+### Datagram layout
+A 12-byte header in network byte order (big-endian), followed by the audio bytes:
+
+```
+ 0                   1                   2                   3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|                     sequence number (uint32)                  |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|                                                               |
++                    send time in ms (uint64)                   +
+|                                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|                  audio bytes (raw PCM frames) ...             |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+```
+
+| Field        | Type     | Bytes | Notes |
+|--------------|----------|-------|-------|
+| `seq`        | `uint32` | 0–3   | Starts at 0 for every call, +1 per chunk. A sequence number skipped by `--drop-every` is never sent, which leaves a gap. |
+| `send_ms`    | `uint64` | 4–11  | Sender's wall-clock time in milliseconds when the packet was sent (Unix epoch). The receiver uses it for one-way delay. |
+| audio        | bytes    | 12–   | Whole PCM frames from the WAV file, in the file's own format. |
+
+In Python: `struct.pack("!IQ", seq, send_ms) + audio`.
+
+- The whole datagram (header + audio) is at most **1400 bytes**, so a chunk holds `(1400 - 12) // (sampwidth * nchannels)` frames. For `sunsets.wav` (48 kHz, stereo, 16-bit) that is 347 frames (1388 bytes, about 7.2 ms).
+- Senders pace packets at real-time speed (one chunk every `frames / framerate` seconds).
+- Every client sends `sunsets.wav`, so both sides agree on the audio format without negotiating it.
+
 ## Other stuff
 - **Error Handling:** We have to decide how to handle each error later on.
 - **Disconnects:** When a client disconnects from the server, the port should be released and become available to the next client that registers and connects.
