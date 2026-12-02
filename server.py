@@ -77,6 +77,103 @@ def send_outgoing(outgoing):
         except OSError:
             pass
 
+def reset_call(client):
+    client["state"] = "idle"
+    client["peer"] = None
+
+def leave_call(client_id):
+    me = clients.get(client_id)
+    if me is None or me["peer"] is None:
+        return []
+    other = clients.get(me["peer"])
+    if other is None:
+        return []
+    handle = "reject_call" if me["state"] == "ringing" else "end_call"
+    reset_call(other)
+    return [(other["conn"], {"type": "call_mgmt", "handle": handle})]
+
+def handle_call_request(my_id, command, msg):
+    error = None
+    outgoing = []
+
+    with clients_lock:
+        me = clients.get(my_id)
+        if me is None:
+            return "not registered", []
+
+        if command == "call":
+            target_id = msg.get("call_id")
+            target = clients.get(target_id) if isinstance(target_id, int) else None
+
+            if target is None:
+                error = "no such client"
+            elif target_id == my_id:
+                error = "cannot call yourself"
+            elif me["state"] != "idle":
+                error = "you are already in a call"
+            elif target["state"] != "idle":
+                error = "client is busy"
+            else:
+                # Link the two clients together and tell the target they have a call.
+                # The caller's ID comes from our own records, not from the message.
+                me["state"] = "calling"
+                me["peer"] = target_id
+                target["state"] = "ringing"
+                target["peer"] = my_id
+                outgoing.append((target["conn"], {"type": "call_mgmt", "handle": "call", "caller_id": my_id}))
+
+        elif command in ("accept", "reject"):
+            # Only the person being called can accept or reject
+            if me["state"] != "ringing":
+                error = "no incoming call"
+            else:
+                caller = clients.get(me["peer"])
+                if command == "accept":
+                    me["state"] = "in_call"
+                    caller["state"] = "in_call"
+                    handle = "accept_call"
+                else:
+                    reset_call(me)
+                    reset_call(caller)
+                    handle = "reject_call"
+                outgoing.append((caller["conn"], {"type": "call_mgmt", "handle": handle}))
+
+        elif command == "end":
+            # Either person can end a call. The caller can also use this to
+            # cancel a call that hasn't been answered yet.
+            if me["state"] not in ("calling", "in_call"):
+                error = "not in a call"
+            else:
+                other = clients.get(me["peer"])
+                reset_call(me)
+                reset_call(other)
+                outgoing.append((other["conn"], {"type": "call_mgmt", "handle": "end_call"}))
+
+    return error, outgoing
+
+# ----- UDP routing (NEW) -----
+
+def udp_relay(udp_soc):
+    while True:
+        try:
+            data, addr = udp_soc.recvfrom(65535)
+        except OSError:
+            return  # The socket was closed, so the server is shutting down
+
+        with clients_lock:
+            sender = clients.get(addr[1])
+            if sender is None or sender["ip"] != addr[0] or sender["state"] != "in_call":
+                continue
+            peer_id = sender["peer"]
+            peer = clients.get(peer_id)
+            if peer is None:
+                continue
+            destination = (peer["ip"], peer_id)
+
+        try:
+            udp_soc.sendto(data, destination)
+        except OSError:
+            pass    # Couldn't deliver this packet; UDP doesn't guarantee delivery anyway
 
 def handle_client(conn, address):
     """
@@ -110,13 +207,17 @@ def handle_client(conn, address):
                 error = "port range full" if client_id is None else None
                 if client_id is not None:
                     clients[client_id] = {"username": username, "conn": conn}
+                    clients[client_id]["ip"] = address[0]   # Used to route UDP packets
+                    clients[client_id]["state"] = "idle"    # idle / calling / ringing / in_call
+                    clients[client_id]["peer"] = None       # ID of the other person in the call
         if error:
             send_error(conn, error)
             return
         
         # The registration worked, welcome them and tell everyone the list changed.
         print(f'Registered {username} as {client_id}' )
-        send_msg(conn, {"type": "welcome", "client_id": client_id})
+        # send_msg(conn, {"type": "welcome", "client_id": client_id})
+        send_msg(conn, {"type": "welcome", "client_id": client_id, "server_id": UDP_PORT})
         broadcast_client_list()
 
         # Now keep listening for messages from this client.
@@ -125,6 +226,17 @@ def handle_client(conn, address):
             if msg.get("type") == "client_request" and msg.get("command") == "refresh":
                 send_msg(conn, {"type": "client_list", "clients": build_client_list(client_id)})
                 # Send them a fresh list of who is online if requested.
+
+            # Call commands. Errors go back to this client, and the call messages go to the other client.
+            elif msg.get("type") == "client_request" and msg.get("command") in ("call", "accept", "reject", "end"):
+                call_error, outgoing = handle_call_request(client_id, msg.get("command"), msg)
+                if call_error:
+                    send_error(conn, call_error)
+                send_outgoing(outgoing)
+
+            # The client asks to disconnect; leave the loop and the `finally` cleans up.
+            elif msg.get("type") == "client_request" and msg.get("command") == "quit":
+                break
 
     except json.JSONDecodeError:
         """
@@ -143,7 +255,9 @@ def handle_client(conn, address):
         # Tell everyone else that they've disconnected, and close the connection.
         if client_id is not None:
             with clients_lock:
+                outgoing = leave_call(client_id)    # NEW: end their call, if they were in one
                 clients.pop(client_id, None) # Releases the port
+            send_outgoing(outgoing)     # NEW: tell the other person the call is over
             broadcast_client_list()
         conn.close()
         print(f'Disconnected {address[0]}:{address[1]}')
@@ -158,7 +272,21 @@ except OSError as e:
     print(f'Bind failed. Error Code: {e.errno} Message: {e.strerror}')
     sys.exit(1)
 
+# UDP socket for audio data, on UDP_PORT (the "server_id" clients send their audio to).
+# Also dual-stack so IPv4 and IPv6 clients both work.
+try:
+    udp_soc = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+    udp_soc.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+    udp_soc.bind((HOST, UDP_PORT))
+except OSError as e:
+    print(f'UDP bind failed. Error Code: {e.errno} Message: {e.strerror}')
+    soc.close()
+    sys.exit(1)
+
 print(f'Server listening on port {PORT} (IPv4 + IPv6). Press Ctrl+C to stop.')
+
+# Starts the thread that passes audio packets between clients
+threading.Thread(target=udp_relay, args=(udp_soc,), daemon=True).start()
 
 # Wakeup once a second to allow KeyboardInterrupt
 # (Otherwise, the server would wait forever for a client and Ctrl+C would not work)
@@ -180,3 +308,4 @@ except KeyboardInterrupt:
     print('\nShutting down server')
 finally:
     soc.close() # Always closes the server socket when the server shuts down
+    udp_soc.close() # Closes the UDP socket, which stops the relay thread
