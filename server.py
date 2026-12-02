@@ -155,7 +155,11 @@ def handle_call_request(my_id, command, msg):
                 error = "no incoming call"
             else:
                 caller = clients.get(me["peer"])
-                if command == "accept":
+                if caller is None:
+                    # The caller disconnected before we answered
+                    reset_call(me)
+                    error = "caller is no longer connected"
+                elif command == "accept":
                     me["state"] = "in_call"
                     caller["state"] = "in_call"
                     handle = "accept_call"
@@ -163,7 +167,8 @@ def handle_call_request(my_id, command, msg):
                     reset_call(me)
                     reset_call(caller)
                     handle = "reject_call"
-                outgoing.append((caller["conn"], {"type": "call_mgmt", "handle": handle}))
+                if caller is not None:
+                    outgoing.append((caller["conn"], {"type": "call_mgmt", "handle": handle}))
 
         elif command == "end":
             # Either person can end a call. The caller can also use this to
@@ -173,8 +178,9 @@ def handle_call_request(my_id, command, msg):
             else:
                 other = clients.get(me["peer"])
                 reset_call(me)
-                reset_call(other)
-                outgoing.append((other["conn"], {"type": "call_mgmt", "handle": "end_call"}))
+                if other is not None:   # The other person may have already disconnected
+                    reset_call(other)
+                    outgoing.append((other["conn"], {"type": "call_mgmt", "handle": "end_call"}))
 
     return error, outgoing
 
@@ -278,7 +284,7 @@ def handle_client(conn, address):
             send_error(conn, "malformed JSON")
         except OSError:
             pass
-    except (ConnectionError, json.JSONDecodeError):
+    except ConnectionError:
         pass    # The connection broke
     finally:
         # Remove them from the list (which frees their port),

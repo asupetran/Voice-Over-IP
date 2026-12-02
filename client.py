@@ -639,7 +639,7 @@ def receiverLoop(client: Client, stop: threading.Event, sender: threading.Thread
 
     summary = "\n".join([
         "Call media summary:",
-        (f"  Sent by {client.id} to peer:         {stats.get('sent', '?')} packets ({stats.get('bytes_sent', '?')} bytes), "
+        (f"  Sent by {client.id} to peer:  {stats.get('sent', '?')} packets ({stats.get('bytes_sent', '?')} bytes), "
          f"{stats.get('skipped', '?')} skipped by --drop-every"),
         f"  Received from peer:     {len(got)} packets ({bytes_recv} bytes)",
         f"  Missing:                {len(missing)} [{formatMissing(missing)}]",
