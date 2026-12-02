@@ -164,7 +164,6 @@ try:
         print(f'Connected with {address[0]}:{address[1]}')
         # Start a new thread so this client is handled on its own,
         # and the server can keep accepting other clients.
-
         threading.Thread(target=handle_client, args=(conn, address), daemon=True).start()
 except KeyboardInterrupt:
     print('\nShutting down server')
