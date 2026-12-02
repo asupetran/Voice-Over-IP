@@ -5,6 +5,8 @@ import threading
 
 HOST = ''    # '' = listen on all interfaces
 PORT = 5789     # Server port
+UDP_PORT = 65535    # Port of the UDP relay. Sent to clients as "server_id" in the welcome message
+
 
 PORT_MIN = 49152
 PORT_MAX = 49160    # The range for the client ports, will be used for allocation
@@ -66,6 +68,15 @@ def broadcast_client_list():
             send_msg(c["conn"], {"type": "client_list", "clients": build_client_list(cid)})
         except OSError:
             pass    # That client is disconnecting; its own thread will clean up
+
+# ----- Call control -----
+def send_outgoing(outgoing):
+    for target_conn, out_msg in outgoing:
+        try:
+            send_msg(target_conn, out_msg)
+        except OSError:
+            pass
+
 
 def handle_client(conn, address):
     """
