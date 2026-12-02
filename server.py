@@ -71,6 +71,9 @@ def broadcast_client_list():
 
 # ----- Call control -----
 def send_outgoing(outgoing):
+    """
+    Sends a list of (connection, message) pairs.
+    """
     for target_conn, out_msg in outgoing:
         try:
             send_msg(target_conn, out_msg)
@@ -78,10 +81,18 @@ def send_outgoing(outgoing):
             pass
 
 def reset_call(client):
+    """
+    Puts a client back to "not in a call".
+
+    Call this while holding clients_lock.
+    """
     client["state"] = "idle"
     client["peer"] = None
 
 def leave_call(client_id):
+    """
+    Ends the call for a client who is disconnecting.
+    """
     me = clients.get(client_id)
     if me is None or me["peer"] is None:
         return []
@@ -93,6 +104,22 @@ def leave_call(client_id):
     return [(other["conn"], {"type": "call_mgmt", "handle": handle})]
 
 def handle_call_request(my_id, command, msg):
+    """
+    Handles the call commands: "call", "accept", "reject" and "end".
+
+    Each client is always in one of these states:
+        idle    - not in a call
+        calling - placed a call and is waiting for an answer
+        ringing - is being called and has not answered yet
+        in_call - the call was accepted
+
+    All the checking and changing happens while holding the lock, so two clients
+    can't, for instance, call the same person at the same moment.
+
+    Returns (error, outgoing):
+        error    - an error string if the request was not allowed, otherwise None
+        outgoing - a list of (connection, message) pairs to send after the lock is released
+    """
     error = None
     outgoing = []
 
@@ -151,9 +178,12 @@ def handle_call_request(my_id, command, msg):
 
     return error, outgoing
 
-# ----- UDP routing (NEW) -----
+# ----- UDP routing -----
 
 def udp_relay(udp_soc):
+    """
+    Passes audio data between two clients who are in a call.
+    """
     while True:
         try:
             data, addr = udp_soc.recvfrom(65535)
