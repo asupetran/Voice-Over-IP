@@ -82,7 +82,7 @@ MAX_MISSING_SHOWN = 20
 # Folder containing this script; the WAV input and output files live here,
 # regardless of the directory the client is launched from.
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_WAV = "sunsets.wav"
+DEFAULT_WAV = "tone.wav"
 
 # Text shown when the user enters the /help command.
 HELP_TEXT = """List of client commands:
@@ -329,7 +329,7 @@ def parseArgs() -> argparse.Namespace:
         --drop-every N: skip sending every Nth media packet to simulate
             packet loss (default 0 = never drop).
         --wav NAME: WAV file to stream during calls, relative to the folder
-            client.py is in (default: sunsets.wav).
+            client.py is in (default: tone.wav).
 
     Returns:
         The parsed options (drop_every, wav).

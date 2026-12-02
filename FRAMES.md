@@ -161,9 +161,9 @@ A 12-byte header in network byte order (big-endian), followed by the audio bytes
 
 In Python: `struct.pack("!IQ", seq, send_ms) + audio`.
 
-- The whole datagram (header + audio) is at most **1400 bytes**, so a chunk holds `(1400 - 12) // (sampwidth * nchannels)` frames. For `sunsets.wav` (48 kHz, stereo, 16-bit) that is 347 frames (1388 bytes, about 7.2 ms).
+- The whole datagram (header + audio) is at most **1400 bytes**, so a chunk holds `(1400 - 12) // (sampwidth * nchannels)` frames. For `tone.wav` (48 kHz, stereo, 16-bit) that is 347 frames (1388 bytes, about 7.2 ms).
 - Senders pace packets at real-time speed (one chunk every `frames / framerate` seconds).
-- Every client sends `sunsets.wav`, so both sides agree on the audio format without negotiating it.
+- Every client sends `tone.wav`, so both sides agree on the audio format without negotiating it.
 
 ## Other stuff
 - **Error Handling:** We have to decide how to handle each error later on.
