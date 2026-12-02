@@ -291,9 +291,9 @@ def handle_client(conn, address):
         # Tell everyone else that they've disconnected, and close the connection.
         if client_id is not None:
             with clients_lock:
-                outgoing = leave_call(client_id)    # NEW: end their call, if they were in one
+                outgoing = leave_call(client_id)    # Ends their call, if they were in one
                 clients.pop(client_id, None) # Releases the port
-            send_outgoing(outgoing)     # NEW: tell the other person the call is over
+            send_outgoing(outgoing)     # Tell the other person the call is over
             broadcast_client_list()
         conn.close()
         print(f'Disconnected {address[0]}:{address[1]}')
