@@ -1,4 +1,98 @@
-# Frames for VoIP Signaling Protocol (TCP)
+# Voice Over IP - CSI 2470 Final Project
+A client-server VoIP application that simulates a voice call by transferring a generated .wav file from one client to another instead of capturing live audio. Clients connect to a central server over TCP that manages call signaling (call, accept, reject, and end) and tracks each client's call state. Once a call is accepted, the audio file is split into packets and sent over UDP through the server to the other client.
+
+## How to Run
+
+### Requirements
+- Python 3.8 or newer (the dual-stack server uses `socket.create_server`)
+- No external libraries required (standard library only)
+
+### 1. Start the server
+Open a terminal in the project folder and run:
+
+```
+python server.py
+```
+
+On macOS, you may need to use `python3` instead of `python`. You should see this message in the terminal:
+```
+Server listening on port 5789 (IPv4 + IPv6). Press Ctrl+C to stop.
+```
+
+### 2. Connect the clients
+Open a separate terminal for each client and run:
+
+```
+python client.py
+```
+
+Start at least two clients so one can call the other. Each client connects to the server over TCP. The following should appear in each client's terminal:
+```
+Welcome, <client-1>
+Client ID: 49152
+STATUS: IDLE
+======================
+|    Online Users    |
+======================
+| <client-2> | 49153 |
+======================
+> 
+
+```
+```
+Welcome, <client-2>
+Client ID: 49152
+STATUS: IDLE
+======================
+|    Online Users    |
+======================
+| <client-1> | 49153 |
+======================
+> 
+
+```
+
+### 3. Place a call
+1. On the first client, use the ```/call <client-2's ID>``` command to call the second client.
+2. On the second client, ```/accept``` or ```/reject``` the call.
+3. If the call is accepted, the audio file is sent over UDP through the server to the other client.
+4. Either client can end the call with the ```/end``` command.
+
+### 4. Obtain a list of commands
+To obtain a list of commands, use ```\help```. This is the expected result:
+```
+List of client commands:
+
+- /help       :  displays this list of client commands
+
+- /refresh    :  refreshes the list of online clients on the main menu
+
+- /call <id>  :  places a call to the client with the specified id
+
+- /accept     :  accepts an incoming call
+
+- /reject     :  rejects an incoming call
+
+- /end        :  ends an ongoing call
+
+- /quit       :  disconnects the client from the server and exits the program
+
+Entering anything not on this list into the client command prompt will result in an unknown command error.
+```
+
+
+### 5. Test the connection (optional)
+To check that the server is reachable without running a client, use:
+
+```
+nc localhost 5789
+```
+
+### 6. Stop the server
+Press **Ctrl+C** in the server terminal. The server checks for the interrupt every second, so it may take up to a second to shut down.
+
+
+## Frames for VoIP Signaling Protocol (TCP)
 The server listens on port 5789 for new connections.
 
 ## Framing rules (both directions)
