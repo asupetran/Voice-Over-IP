@@ -59,7 +59,7 @@ STATUS: IDLE
 4. Either client can end the call with the ```/end``` command.
 
 ### 4. Obtain a list of commands
-To obtain a list of commands, use ```\help```. This is the expected result:
+To obtain a list of commands, use ```/help```. This is the expected result:
 ```
 List of client commands:
 
