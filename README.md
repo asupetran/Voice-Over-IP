@@ -164,9 +164,3 @@ In Python: `struct.pack("!IQ", seq, send_ms) + audio`.
 - The whole datagram (header + audio) is at most **1400 bytes**, so a chunk holds `(1400 - 12) // (sampwidth * nchannels)` frames. For `tone.wav` (48 kHz, stereo, 16-bit) that is 347 frames (1388 bytes, about 7.2 ms).
 - Senders pace packets at real-time speed (one chunk every `frames / framerate` seconds).
 - Every client sends `tone.wav`, so both sides agree on the audio format without negotiating it.
-
-## Other stuff
-- **Error Handling:** We have to decide how to handle each error later on.
-- **Disconnects:** When a client disconnects from the server, the port should be released and become available to the next client that registers and connects.
-- **Broadcasts:** When a client registers/disconnects, the server should broadcast an updated version of `client_list` to all registered clients.
-- **Calls:** `call`, `accept`, `reject`, `end` messages are post M2 work.
