@@ -101,6 +101,7 @@ The server should reply with `{"type": "connect", "status": "successful"}`.
 
 ### 6. Stop the server
 Press **Ctrl+C** in the server terminal. The server checks for the interrupt every second, so it may take up to a second to shut down. Connected clients will show `Server disconnected. Press Enter to exit.`
+Alternatively, the clients shutdown their sockets and display a call summary if the client was in a call when the server died.
 
 
 ## Frames for VoIP Signaling Protocol (TCP)
@@ -153,7 +154,7 @@ Client A                          Server                          Client B
    |------ client_request:end ------>|------ call_mgmt:end_call ----->|  (5e) -> (6d) on /end from A
 ```
 
-If B runs `/reject` instead, B sends (5d) and the server forwards `call_mgmt:reject_call` (6c) to A. If A runs `/end` while the call is still ringing, B receives `end_call` and shows it as a missed call.
+If B runs `/reject` instead, B sends (5d) and the server forwards `call_mgmt:reject_call` (6c) to A.
 
 When a client disconnects for any reason, the server ends that client's call (sending `end_call`, or `reject_call` if the client was still ringing) to its partner, frees its port, and broadcasts a new `client_list` to everyone else.
 
@@ -351,8 +352,13 @@ In Python: `struct.pack("!IQ", seq, send_ms) + audio`.
 - **The menu redraw can hide typed text.** The client clears and redraws the whole screen whenever a message arrives (for example a `client_list` broadcast), which can hide text the user was partway through typing. The typed text is still submitted when Enter is pressed.
 
 ## Contributions
-
-| **Client ([client.py](client.py))**               | Developed by Jay M. |
-| **Server ([server.py](server.py))**               | Developed by Angel S. |
+|                                                   |                                |
+|---------------------------------------------------|--------------------------------|
+| **Client ([client.py](client.py))**               | Developed by Jay M.            |
+| **Server ([server.py](server.py))**               | Developed by Angel S.          |
+| **Tone Generator ([make_tone.py](make_tone.py))** | Developed by Jay M.            |
+| **Client and Server Message Frames**              | Designed by Jay M. and Angel S.|
 | **README (this document)**                        | Written by Angel S. and Jay M. |
 | **M1, M2, and Final Reports**                     | Written by Angel S. and Jay M. |
+
+This project was assisted by Anthropic's Claude AI to review: code, documentation, and debugging.
