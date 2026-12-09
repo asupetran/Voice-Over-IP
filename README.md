@@ -4,7 +4,7 @@ A client-server VoIP application that simulates a voice call by transferring a g
 ## How to Run
 
 ### Requirements
-- Python 3.8 or newer (the dual-stack server uses `socket.create_server`)
+- Python 3.12 or newer (the dual-stack server uses `socket.create_server`)
 - No external libraries required (standard library only)
 
 ### 1. Start the server
